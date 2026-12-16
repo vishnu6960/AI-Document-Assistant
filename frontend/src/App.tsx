@@ -2,17 +2,30 @@
 import { useState } from "react";
 import "./App.css";
 
+interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
 function App() {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
 
   const askAI = async () => {
-    if (!question.trim()) return;
+    if (!question.trim() || loading) return;
+
+    const userQuestion = question;
+
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: userQuestion },
+    ]);
+
+    setQuestion("");
 
     try {
       setLoading(true);
-      setAnswer("");
 
       const response = await fetch(
         "http://localhost:5000/ask-ai",
@@ -22,7 +35,7 @@ function App() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            question: question,
+            question: userQuestion,
           }),
         }
       );
@@ -33,10 +46,20 @@ function App() {
 
       const data = await response.json();
 
-      setAnswer(data.answer);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: data.answer },
+      ]);
     } catch (error) {
       console.error(error);
-      setAnswer("Something went wrong. Please try again.");
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "Something went wrong. Please try again.",
+        },
+      ]);
     } finally {
       setLoading(false);
     }
@@ -45,8 +68,24 @@ function App() {
   return (
     <div className="app">
       <h1>AI Document Assistant</h1>
-
       <p>Ask anything to your local AI assistant.</p>
+
+      <div className="chat">
+        {messages.map((message, index) => (
+          <div
+            key={index}
+            className={`message ${message.role}`}
+          >
+            <strong>
+              {message.role === "user" ? "You" : "AI"}
+            </strong>
+
+            <p>{message.content}</p>
+          </div>
+        ))}
+
+        {loading && <p>AI is thinking...</p>}
+      </div>
 
       <textarea
         value={question}
@@ -55,15 +94,8 @@ function App() {
       />
 
       <button onClick={askAI} disabled={loading}>
-        {loading ? "Thinking..." : "Ask AI"}
+        {loading ? "Thinking..." : "Send"}
       </button>
-
-      {answer && (
-        <div className="answer">
-          <h3>AI Response</h3>
-          <p>{answer}</p>
-        </div>
-      )}
     </div>
   );
 }
